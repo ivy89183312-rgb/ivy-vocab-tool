@@ -2070,19 +2070,61 @@ function kkHtml(kk) {
   return `<div class="lk-kk">${parts.join('')}</div>`;
 }
 
-async function copyText(text) {
+// ─── 複製 KK 音標 ───────────────────────────────────────
+// 網頁上顯示的是 Unicode 音標（例如 [ ˋbɔɪhʊd ]）。
+// 貼到 Word 時改用公司的「KK」字型：KK 字型是用一般英文字母代表音標
+// （ɔ 打成 O、ɪ 打成 I、重音 ˋ 打成 `），所以複製時要轉回這套字母，再標上 KK 字型。
+// 剪貼簿同時放兩種格式：Word 會讀 HTML（KK 字型），純文字欄位則貼上 Unicode 音標。
+const KK_TO_ASCII = {
+  'ˋ':'`', 'ˏ':':', 'ɪ':'I', 'ə':'J', 'ɛ':'E', 'æ':'A', 'a':'Z', 'ɑ':'a', 'ʃ':'S', 'ɚ':'K',
+  'ɔ':'O', 'ʌ':'V', 'ḷ':'L', 'ṇ':'N', 'ṃ':'M', 'ʒ':'j', 'j':'y', 'ʊ':'U', 'ɝ':'R', 'ŋ':'G',
+  'θ':'H', 'ð':'T', '[':'[', ']':']', ' ':' '
+};
+'bdefghiklmnoprstuvwz'.split('').forEach(c => { KK_TO_ASCII[c] = c; });
+// KK 字型裡的 ( ) 會顯示成方括號、也沒有 / 等符號，這些字元改用一般字型
+const KK_PLAIN_FONT = "'Times New Roman', serif";
+
+function kkToWordHtml(kk) {
+  const runs = [];
+  for (const ch of kk) {
+    const a = KK_TO_ASCII[ch];
+    const isKK = a !== undefined;
+    const last = runs[runs.length - 1];
+    if (last && last.kk === isKK) last.text += isKK ? a : ch;
+    else runs.push({ kk: isKK, text: isKK ? a : ch });
+  }
+  const body = runs.map(r => r.kk
+    ? `<span style="font-family:KK;mso-ascii-font-family:KK;mso-hansi-font-family:KK;mso-bidi-font-family:KK">${escHtml(r.text)}</span>`
+    : `<span style="font-family:${KK_PLAIN_FONT}">${escHtml(r.text)}</span>`).join('');
+  return `<html><body><!--StartFragment-->${body}<!--EndFragment--></body></html>`;
+}
+
+// 用 copy 事件寫入剪貼簿（瀏覽器支援度最好，也能同時放 HTML 與純文字）
+function copyRich(html, text) {
+  let done = false;
+  const handler = e => {
+    e.clipboardData.setData('text/html', html);
+    e.clipboardData.setData('text/plain', text);
+    e.preventDefault();
+    done = true;
+  };
+  document.addEventListener('copy', handler, true);
+  try { document.execCommand('copy'); } catch (_) {}
+  document.removeEventListener('copy', handler, true);
+  return done;
+}
+
+async function copyKK(kk) {
+  const html = kkToWordHtml(kk);
+  if (copyRich(html, kk)) return true;
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html':  new Blob([html], { type: 'text/html' }),
+      'text/plain': new Blob([kk],   { type: 'text/plain' })
+    })]);
     return true;
   } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (_) {}
-    ta.remove();
-    return ok;
+    try { await navigator.clipboard.writeText(kk); return true; } catch (_) { return false; }
   }
 }
 
@@ -2196,7 +2238,7 @@ function initLookup() {
     if (s) { input.value = s.dataset.key; showLookup(s.dataset.key); return; }
     const cp = e.target.closest('.lk-kk-btn[data-copy]');
     if (cp) {
-      copyText(cp.dataset.copy).then(ok => {
+      copyKK(cp.dataset.copy).then(ok => {
         const ic = cp.querySelector('.kk-ic');
         cp.classList.add('copied');
         if (ic) ic.textContent = ok ? '已複製 ✓' : '複製失敗';
