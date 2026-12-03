@@ -2078,21 +2078,24 @@ function kkHtml(kk) {
 const KK_TO_ASCII = {
   'ˋ':'`', 'ˏ':':', 'ɪ':'I', 'ə':'J', 'ɛ':'E', 'æ':'A', 'a':'Z', 'ɑ':'a', 'ʃ':'S', 'ɚ':'K',
   'ɔ':'O', 'ʌ':'V', 'ḷ':'L', 'ṇ':'N', 'ṃ':'M', 'ʒ':'j', 'j':'y', 'ʊ':'U', 'ɝ':'R', 'ŋ':'G',
-  'θ':'H', 'ð':'T', '[':'[', ']':']', ' ':' '
+  'θ':'H', 'ð':'T', ' ':' '
 };
 'bdefghiklmnoprstuvwz'.split('').forEach(c => { KK_TO_ASCII[c] = c; });
-// KK 字型裡的 ( ) 會顯示成方括號、也沒有 / 等符號，這些字元改用一般字型
+// 方括號與括號旁的空格、( )、/ 等符號都用一般字型（KK 字型裡的 ( ) 會顯示成方括號，也沒有 /）
 const KK_PLAIN_FONT = "'Times New Roman', serif";
 
 function kkToWordHtml(kk) {
   const runs = [];
-  for (const ch of kk) {
-    const a = KK_TO_ASCII[ch];
+  const chars = [...kk];
+  chars.forEach((ch, i) => {
+    // 方括號 [ ]、以及緊貼在方括號內外的空格，一律用 Times New Roman
+    const besideBracket = ch === ' ' && (chars[i - 1] === '[' || chars[i + 1] === ']' || chars[i - 1] === ']' || chars[i + 1] === '[');
+    const a = besideBracket ? undefined : KK_TO_ASCII[ch];
     const isKK = a !== undefined;
     const last = runs[runs.length - 1];
     if (last && last.kk === isKK) last.text += isKK ? a : ch;
     else runs.push({ kk: isKK, text: isKK ? a : ch });
-  }
+  });
   const body = runs.map(r => r.kk
     ? `<span style="font-family:KK;mso-ascii-font-family:KK;mso-hansi-font-family:KK;mso-bidi-font-family:KK">${escHtml(r.text)}</span>`
     : `<span style="font-family:${KK_PLAIN_FONT}">${escHtml(r.text)}</span>`).join('');
