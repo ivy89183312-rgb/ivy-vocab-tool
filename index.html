@@ -2139,10 +2139,12 @@ function copyRich(html, text) {
   return done;
 }
 
+// 剪貼簿：HTML（Word 讀）＝ KK 字型的英文字母；純文字（InDesign、txt、網頁讀）＝ 標準 Unicode 音標。
+// InDesign 裝了「KK音標自動套字型」啟動指令碼後，Ctrl+V 貼上會自動轉成 KK 字型。
 async function copyKK(kk) {
+  if (copyRich(`<html><body><!--StartFragment-->${kkToHtml(kk)}<!--EndFragment--></body></html>`, kk)) return true;
   if (copyBySelection(kk)) return true;
   const ascii = kkRuns(kk).map(r => r.text).join('');
-  if (copyRich(`<html><body><!--StartFragment-->${kkToHtml(kk)}<!--EndFragment--></body></html>`, ascii)) return true;
   try { await navigator.clipboard.writeText(ascii); return true; } catch (_) { return false; }
 }
 
